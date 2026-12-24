@@ -7,11 +7,8 @@
 <style>
   :root {
     --bg-deep: #14110f;
-    --panel-bg: rgba(28, 23, 20, 0.78);
-    --panel-border: rgba(245, 190, 75, 0.16);
-    --wood-dark: #422512;
-    --wood-mid: #8b5a2b;
-    --wood-light: #c49054;
+    --panel-bg: rgba(28, 23, 20, 0.80);
+    --panel-border: rgba(245, 190, 75, 0.18);
     --sawdust: #e6c696;
     --gold: #f5be4b;
     --gold-light: #ffe394;
@@ -37,7 +34,7 @@
     background: var(--bg-deep);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    touch-action: manipulation;
+    touch-action: none;
   }
 
   .app {
@@ -79,13 +76,23 @@
   .miss-flash {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at bottom, rgba(255, 107, 107, 0.42), transparent 65%);
+    background: radial-gradient(circle at center, rgba(255, 107, 107, 0.42), transparent 68%);
     opacity: 0;
     pointer-events: none;
     z-index: 40;
     transition: opacity 0.25s ease;
   }
   .miss-flash.active { opacity: 1; }
+
+  /* Canvas para estela de corte */
+  #slashCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 22;
+  }
 
   /* HUD Glassmorphism */
   .hud {
@@ -94,7 +101,7 @@
     left: 12px;
     right: 12px;
     z-index: 30;
-    padding: 14px 16px 13px;
+    padding: 13px 15px 12px;
     border-radius: 20px;
     background: var(--panel-bg);
     backdrop-filter: blur(14px);
@@ -107,7 +114,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
   }
 
   .stats {
@@ -123,15 +130,15 @@
   }
 
   .score-label {
-    font-size: 13px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--muted);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .score-value {
-    font-size: 28px;
+    font-size: 27px;
     font-weight: 800;
     line-height: 1;
     color: var(--text);
@@ -141,7 +148,7 @@
   .badges {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
     margin-top: 2px;
   }
@@ -179,28 +186,28 @@
   .actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
   }
 
   .btn-icon, .btn-pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 38px;
-    border-radius: 12px;
+    gap: 5px;
+    height: 36px;
+    border-radius: 11px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: linear-gradient(180deg, #3a322c 0%, #26201c 100%);
     color: var(--text);
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12px;
     cursor: pointer;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     transition: transform 0.1s ease, filter 0.15s ease, border-color 0.2s ease;
   }
 
-  .btn-icon { width: 38px; }
-  .btn-pill { padding: 0 12px; }
+  .btn-icon { width: 36px; }
+  .btn-pill { padding: 0 10px; }
 
   .btn-icon:active, .btn-pill:active {
     transform: translateY(2px) scale(0.96);
@@ -214,10 +221,10 @@
   }
 
   .progress-wrap {
-    margin-top: 12px;
+    margin-top: 10px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
   }
 
   .progress-meta {
@@ -231,7 +238,7 @@
   .progress-track {
     position: relative;
     width: 100%;
-    height: 14px;
+    height: 13px;
     border-radius: 999px;
     background: linear-gradient(180deg, #101d16 0%, #162a20 100%);
     border: 1px solid rgba(82, 224, 150, 0.25);
@@ -263,16 +270,16 @@
     100% { transform: translateX(100%); }
   }
 
-  /* Línea límite inferior sutil */
   .danger-line {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
     height: 3px;
-    background: linear-gradient(90deg, transparent, rgba(255, 107, 107, 0.45), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 107, 107, 0.5), transparent);
     z-index: 15;
     pointer-events: none;
+    transition: opacity 0.25s ease;
   }
 
   .playfield {
@@ -282,31 +289,73 @@
     z-index: 10;
   }
 
+  /* Tipos de tablas */
   .plank {
     position: absolute;
     height: 64px;
     border-radius: 12px;
-    cursor: pointer;
-    background:
-      repeating-linear-gradient(0deg, rgba(255, 220, 175, 0.14) 0px, rgba(255, 220, 175, 0.14) 2px, transparent 2px, transparent 14px),
-      linear-gradient(180deg, #b87c42 0%, #8b5a2b 48%, #633c19 100%);
-    border: 2px solid #3c210e;
-    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5), inset 0 2px 1px rgba(255, 232, 198, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.35);
     will-change: transform;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
-  .plank::before {
+  /* Pino claro (1 corte) */
+  .plank.pine {
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 225, 180, 0.16) 0px, rgba(255, 225, 180, 0.16) 2px, transparent 2px, transparent 14px),
+      linear-gradient(180deg, #c98f52 0%, #9b6531 48%, #70451c 100%);
+    border: 2px solid #42240d;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.48), inset 0 2px 1px rgba(255, 238, 208, 0.38), inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Caoba oscura (2 cortes) */
+  .plank.mahogany {
+    background:
+      repeating-linear-gradient(0deg, rgba(235, 145, 115, 0.14) 0px, rgba(235, 145, 115, 0.14) 2px, transparent 2px, transparent 12px),
+      linear-gradient(180deg, #7d3627 0%, #572116 50%, #38120b 100%);
+    border: 2px solid #240a05;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55), inset 0 2px 1px rgba(255, 185, 160, 0.25), inset 0 -3px 6px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Grieta al primer golpe de caoba */
+  .plank.mahogany.cracked::after {
     content: "";
     position: absolute;
-    inset: -14px;
+    top: 4px;
+    bottom: 4px;
+    left: 50%;
+    width: 3px;
+    background: #1a0704;
+    box-shadow: 0 0 6px rgba(255, 190, 140, 0.35);
+    transform: skewX(-12deg);
   }
 
+  /* Dorada (+4 pts) */
   .plank.gold {
     background:
       repeating-linear-gradient(0deg, rgba(255, 250, 210, 0.25) 0px, rgba(255, 250, 210, 0.25) 2px, transparent 2px, transparent 14px),
       linear-gradient(180deg, #ffe394 0%, #f5be4b 50%, #c88618 100%);
-    border-color: #6b4304;
+    border: 2px solid #6b4304;
     box-shadow: 0 10px 26px rgba(245, 190, 75, 0.35), 0 0 18px rgba(245, 190, 75, 0.25), inset 0 2px 2px rgba(255, 255, 255, 0.6), inset 0 -3px 6px rgba(90, 50, 0, 0.35);
+  }
+
+  /* Tabla con clavo (no tocar) */
+  .plank.nail {
+    background:
+      repeating-linear-gradient(0deg, rgba(180, 190, 200, 0.12) 0px, rgba(180, 190, 200, 0.12) 2px, transparent 2px, transparent 14px),
+      linear-gradient(180deg, #5c534c 0%, #3d3631 50%, #26211e 100%);
+    border: 2px solid #ff6b6b;
+    box-shadow: 0 10px 22px rgba(255, 107, 107, 0.22), inset 0 2px 1px rgba(255, 255, 255, 0.18);
+  }
+
+  .nail-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #eef2f5, #7d8790 65%, #3c4247);
+    border: 2px solid #222629;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
   }
 
   .plank-half {
@@ -314,14 +363,20 @@
     height: 64px;
     border-radius: 8px;
     pointer-events: none;
-    background: linear-gradient(180deg, #b87c42 0%, #8b5a2b 55%, #5c3716 100%);
-    border: 2px solid #3c210e;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.45);
     will-change: transform, opacity;
   }
+  .plank-half.pine {
+    background: linear-gradient(180deg, #c98f52 0%, #9b6531 55%, #663d18 100%);
+    border: 2px solid #42240d;
+  }
+  .plank-half.mahogany {
+    background: linear-gradient(180deg, #7d3627 0%, #572116 55%, #300f09 100%);
+    border: 2px solid #240a05;
+  }
   .plank-half.gold {
     background: linear-gradient(180deg, #ffe394 0%, #f5be4b 55%, #b97812 100%);
-    border-color: #6b4304;
+    border: 2px solid #6b4304;
   }
 
   .particle {
@@ -343,6 +398,7 @@
     animation: rippleOut 0.38s ease-out forwards;
   }
   .ripple.gold { border-color: var(--gold-light); border-width: 3px; }
+  .ripple.danger { border-color: var(--danger); border-width: 3px; }
   .ripple.miss { border-color: rgba(255, 255, 255, 0.28); }
 
   @keyframes rippleOut {
@@ -362,14 +418,15 @@
     z-index: 25;
   }
   .float-text.gold { color: var(--gold-light); font-size: 22px; }
-  .float-text.zen { color: var(--zen); font-size: 26px; }
+  .float-text.zen { color: var(--zen); font-size: 25px; }
+  .float-text.danger { color: var(--danger); font-size: 22px; }
 
   @keyframes floatUp {
     0% { transform: translate(-50%, 0) scale(0.85); opacity: 1; }
     100% { transform: translate(-50%, -62px) scale(1.1); opacity: 0; }
   }
 
-  /* Overlays de Menú y Game Over */
+  /* Overlays */
   .menu-overlay {
     position: absolute;
     inset: 0;
@@ -378,8 +435,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 24px;
-    background: radial-gradient(circle at 50% 35%, rgba(38, 30, 24, 0.88), rgba(16, 13, 11, 0.96));
+    padding: 20px;
+    background: radial-gradient(circle at 50% 35%, rgba(38, 30, 24, 0.90), rgba(16, 13, 11, 0.97));
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     transition: opacity 0.28s ease;
@@ -391,17 +448,17 @@
 
   .menu-card {
     width: 100%;
-    max-width: 340px;
-    padding: 32px 24px 26px;
+    max-width: 350px;
+    padding: 28px 22px 24px;
     border-radius: 26px;
     text-align: center;
-    background: linear-gradient(180deg, rgba(42, 34, 28, 0.92), rgba(24, 19, 16, 0.95));
+    background: linear-gradient(180deg, rgba(42, 34, 28, 0.94), rgba(24, 19, 16, 0.96));
     border: 1px solid rgba(245, 190, 75, 0.25);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
   .menu-title {
-    font-size: 36px;
+    font-size: 35px;
     font-weight: 900;
     letter-spacing: 0.04em;
     background: linear-gradient(180deg, #fff0c2 0%, #f5be4b 100%);
@@ -414,47 +471,97 @@
     background: linear-gradient(180deg, #ffb3b3 0%, #ff6b6b 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 4px 14px rgba(255, 107, 107, 0.25));
   }
 
   .menu-sub {
-    margin-top: 6px;
-    font-size: 15px;
+    margin-top: 5px;
+    font-size: 14px;
     color: var(--sawdust);
     opacity: 0.9;
+  }
+
+  /* Selector de modo */
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 18px;
+    padding: 5px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .mode-btn {
+    padding: 10px 8px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .mode-btn.active {
+    background: linear-gradient(180deg, #3f352e, #2b231e);
+    color: var(--gold-light);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
   .record-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-    margin: 22px 0;
+    margin: 16px 0 18px;
   }
 
   .record-box {
-    padding: 12px 10px;
-    border-radius: 16px;
+    padding: 11px 8px;
+    border-radius: 15px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .record-num {
-    font-size: 24px;
+    font-size: 23px;
     font-weight: 800;
     color: var(--zen);
   }
 
   .record-lbl {
-    font-size: 11px;
+    font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
     margin-top: 2px;
   }
 
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
   .btn-play {
     width: 100%;
-    height: 58px;
+    height: 56px;
     border: none;
     border-radius: 16px;
     font-size: 18px;
@@ -471,12 +578,6 @@
     transform: translateY(3px);
     box-shadow: 0 4px 12px rgba(245, 190, 75, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 1px 0 #8a5b08;
   }
-
-  .menu-tip {
-    margin-top: 16px;
-    font-size: 12px;
-    color: var(--muted);
-  }
 </style>
 </head>
 <body>
@@ -484,6 +585,7 @@
   <div class="shake-layer" id="shakeLayer">
     <div class="level-flash" id="levelFlash"></div>
     <div class="miss-flash" id="missFlash"></div>
+    <canvas id="slashCanvas"></canvas>
 
     <div class="hud">
       <div class="hud-top">
@@ -500,18 +602,19 @@
         </div>
         <div class="actions">
           <button class="btn-icon on" id="btnSound" aria-label="Sonido">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
               <path id="soundWaves" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"></path>
             </svg>
           </button>
-          <button class="btn-pill" id="btnReset">Reiniciar</button>
+          <button class="btn-pill" id="btnModeToggle">Reto</button>
+          <button class="btn-pill" id="btnReset">Menú</button>
         </div>
       </div>
 
       <div class="progress-wrap">
         <div class="progress-meta">
-          <span>Progreso Zen</span>
+          <span id="modeSubtitle">Progreso Zen</span>
           <span id="progressText">0 / 10</span>
         </div>
         <div class="progress-track">
@@ -521,14 +624,19 @@
     </div>
 
     <div class="playfield" id="playfield"></div>
-    <div class="danger-line"></div>
+    <div class="danger-line" id="dangerLine"></div>
   </div>
 
   <!-- Menú inicial -->
   <div class="menu-overlay" id="menuOverlay">
     <div class="menu-card">
       <div class="menu-title">TALLER ZEN</div>
-      <div class="menu-sub">No dejes pasar ninguna tabla</div>
+      <div class="menu-sub">Toca o desliza el dedo para rebanar</div>
+
+      <div class="mode-switch">
+        <button class="mode-btn active" id="optChallenge">Modo Reto</button>
+        <button class="mode-btn" id="optZen">Taller Libre</button>
+      </div>
 
       <div class="record-grid">
         <div class="record-box">
@@ -541,8 +649,14 @@
         </div>
       </div>
 
-      <button class="btn-play" id="btnPlay">JUGAR</button>
-      <div class="menu-tip">Tablas doradas = +3 pts · Si pasa una, termina</div>
+      <div class="legend">
+        <span><i class="dot" style="background:#c98f52;"></i>Pino +1</span>
+        <span><i class="dot" style="background:#7d3627;"></i>Caoba +2 (2x)</span>
+        <span><i class="dot" style="background:#f5be4b;"></i>Oro +4</span>
+        <span><i class="dot" style="background:#ff6b6b;"></i>Clavo (evitar)</span>
+      </div>
+
+      <button class="btn-play" id="btnPlay">EMPEZAR</button>
     </div>
   </div>
 
@@ -550,7 +664,7 @@
   <div class="menu-overlay hidden" id="gameOverOverlay">
     <div class="menu-card">
       <div class="menu-title danger">FIN DEL JUEGO</div>
-      <div class="menu-sub">Se pasó una tabla</div>
+      <div class="menu-sub" id="goReason">Se pasó una tabla</div>
 
       <div class="record-grid">
         <div class="record-box">
@@ -582,27 +696,47 @@
   const shakeLayer = document.getElementById("shakeLayer");
   const levelFlash = document.getElementById("levelFlash");
   const missFlash = document.getElementById("missFlash");
+  const dangerLine = document.getElementById("dangerLine");
+  const slashCanvas = document.getElementById("slashCanvas");
+  const sCtx = slashCanvas.getContext("2d");
+
   const scoreVal = document.getElementById("scoreVal");
   const levelBadge = document.getElementById("levelBadge");
   const recordBadge = document.getElementById("recordBadge");
   const comboBadge = document.getElementById("comboBadge");
+  const modeSubtitle = document.getElementById("modeSubtitle");
   const progressFill = document.getElementById("progressFill");
   const progressText = document.getElementById("progressText");
+
   const btnSound = document.getElementById("btnSound");
   const soundWaves = document.getElementById("soundWaves");
+  const btnModeToggle = document.getElementById("btnModeToggle");
   const btnReset = document.getElementById("btnReset");
+
   const menuOverlay = document.getElementById("menuOverlay");
+  const optChallenge = document.getElementById("optChallenge");
+  const optZen = document.getElementById("optZen");
   const btnPlay = document.getElementById("btnPlay");
   const menuRecPts = document.getElementById("menuRecPts");
   const menuRecCombo = document.getElementById("menuRecCombo");
+
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const goReason = document.getElementById("goReason");
   const btnRetry = document.getElementById("btnRetry");
   const goScore = document.getElementById("goScore");
   const goLevel = document.getElementById("goLevel");
   const goBestCombo = document.getElementById("goBestCombo");
   const goRecPts = document.getElementById("goRecPts");
 
+  function resizeCanvas() {
+    slashCanvas.width = window.innerWidth;
+    slashCanvas.height = window.innerHeight;
+  }
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+
   let playing = false;
+  let zenMode = false; // false = Modo Reto, true = Taller Libre
   let soundOn = true;
   let score = 0;
   let combo = 0;
@@ -614,6 +748,9 @@
   let planks = [];
   let halves = [];
   let particles = [];
+  let slashTrail = [];
+  let isPointerDown = false;
+  let lastSlashSound = 0;
 
   let recPts = parseInt(localStorage.getItem("estres_rec_pts") || "0", 10);
   let recCombo = parseInt(localStorage.getItem("estres_rec_combo") || "0", 10);
@@ -631,7 +768,6 @@
   let audioCtx = null;
   let musicTimer = null;
   let musicStep = 0;
-  // Escala pentatónica relajante (Re mayor / si menor)
   const ambientNotes = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 440.00, 369.99];
 
   function getAudio() {
@@ -655,25 +791,21 @@
     const gain = ctx.createGain();
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq, now);
-
-    // Ataque suave y cola larga tipo kalimba / campana suave
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.042, now + 0.08);
+    gain.gain.linearRampToValueAtTime(0.038, now + 0.08);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.6);
-
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 1.65);
 
-    // Bajo suave cada 4 notas
     if (musicStep % 4 === 1) {
       const bass = ctx.createOscillator();
       const bGain = ctx.createGain();
       bass.type = "sine";
       bass.frequency.setValueAtTime(146.83, now);
       bGain.gain.setValueAtTime(0.001, now);
-      bGain.gain.linearRampToValueAtTime(0.035, now + 0.15);
+      bGain.gain.linearRampToValueAtTime(0.032, now + 0.15);
       bGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.4);
       bass.connect(bGain);
       bGain.connect(ctx.destination);
@@ -696,12 +828,12 @@
     }
   }
 
-  function playWoodHit(comboIdx) {
+  function playWoodHit(comboIdx, deep = false) {
     if (!soundOn) return;
     const ctx = getAudio();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const baseFreq = 185 + Math.min(comboIdx, 6) * 28;
+    const baseFreq = (deep ? 135 : 185) + Math.min(comboIdx, 6) * 26;
 
     const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
@@ -725,6 +857,47 @@
     osc2.stop(now + 0.08);
   }
 
+  function playSliceWhoosh() {
+    if (!soundOn) return;
+    const nowMs = performance.now();
+    if (nowMs - lastSlashSound < 130) return;
+    lastSlashSound = nowMs;
+    const ctx = getAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.07);
+    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  function playNailClang() {
+    if (!soundOn) return;
+    const ctx = getAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [920, 1380].forEach((f) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.7, now + 0.18);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    });
+  }
+
   function playChord(freqs, dur = 0.28, vol = 0.16) {
     if (!soundOn) return;
     const ctx = getAudio();
@@ -742,24 +915,6 @@
       osc.start(now + i * 0.03);
       osc.stop(now + i * 0.03 + dur + 0.02);
     });
-  }
-
-  function playMiss() {
-    if (!soundOn) return;
-    const ctx = getAudio();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(115, now);
-    osc.frequency.exponentialRampToValueAtTime(75, now + 0.1);
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.12);
   }
 
   function playGameOver() {
@@ -785,6 +940,15 @@
     if (navigator.vibrate) {
       try { navigator.vibrate(ms); } catch (_) {}
     }
+  }
+
+  function setModeUI(isZen) {
+    zenMode = isZen;
+    optChallenge.classList.toggle("active", !zenMode);
+    optZen.classList.toggle("active", zenMode);
+    btnModeToggle.textContent = zenMode ? "Libre" : "Reto";
+    modeSubtitle.textContent = zenMode ? "Taller Libre (sin perder)" : "Progreso Zen";
+    dangerLine.style.opacity = zenMode ? "0" : "1";
   }
 
   function updateHUD() {
@@ -825,11 +989,13 @@
     setTimeout(() => el.remove(), 760);
   }
 
-  function spawnSawdust(x, y, isGold) {
-    const count = isGold ? 22 : 14;
-    const palette = isGold
-      ? ["#ffe394", "#f5be4b", "#fff6d6"]
-      : ["#e6c696", "#c49054", "#9e6935"];
+  function spawnSawdust(x, y, type) {
+    const count = type === "gold" ? 24 : 14;
+    let palette = ["#e6c696", "#c49054", "#9e6935"];
+    if (type === "gold") palette = ["#ffe394", "#f5be4b", "#fff6d6"];
+    else if (type === "mahogany") palette = ["#b8634f", "#7d3627", "#e0a58d"];
+    else if (type === "nail") palette = ["#ff8a8a", "#ffd166", "#ffffff"];
+
     for (let i = 0; i < count; i++) {
       const el = document.createElement("div");
       el.className = "particle";
@@ -850,9 +1016,18 @@
     }
   }
 
-  // Velocidad escala con cada nivel
   function currentSpeed() {
-    return Math.min(2.4 + (level - 1) * 0.68, 9.5);
+    const base = zenMode ? 2.2 : 2.4;
+    const step = zenMode ? 0.35 : 0.55;
+    return Math.min(base + (level - 1) * step, 8.8);
+  }
+
+  function pickPlankType() {
+    const r = Math.random();
+    if (!zenMode && level >= 2 && r < 0.12) return "nail";
+    if (r < 0.25) return "gold";
+    if (level >= 2 && r < 0.50) return "mahogany";
+    return "pine";
   }
 
   function spawnPlank() {
@@ -860,52 +1035,93 @@
     const width = W * (0.46 + Math.random() * 0.24);
     const margin = 20;
     const x = margin + Math.random() * Math.max(0, W - width - margin * 2);
-    const y = 90;
-    const isGold = Math.random() < 0.16;
+    const y = 92;
+    const type = pickPlankType();
     const speed = currentSpeed();
+    const hp = type === "mahogany" ? 2 : 1;
 
     const el = document.createElement("div");
-    el.className = isGold ? "plank gold" : "plank";
+    el.className = `plank ${type}`;
     el.style.width = `${width}px`;
     el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 
-    const plank = { el, x, y, width, height: 64, speed, isGold };
-    el.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
-      hitPlank(plank, e.clientX, e.clientY);
-    });
+    if (type === "nail") {
+      const nail = document.createElement("div");
+      nail.className = "nail-icon";
+      el.appendChild(nail);
+    }
 
+    const plank = { el, x, y, width, height: 64, speed, type, hp, hitCooldown: 0 };
     playfield.appendChild(el);
     planks.push(plank);
   }
 
-  function hitPlank(plank, cx, cy) {
+  function slicePlank(plank, cx, cy) {
     if (!playing) return;
+    const now = performance.now();
+    if (now - plank.hitCooldown < 140) return;
+    plank.hitCooldown = now;
+
+    // Si es tabla con clavo
+    if (plank.type === "nail") {
+      const idx = planks.indexOf(plank);
+      if (idx !== -1) {
+        planks.splice(idx, 1);
+        plank.el.remove();
+      }
+      combo = 0;
+      shake = 11;
+      missFlash.classList.add("active");
+      setTimeout(() => missFlash.classList.remove("active"), 240);
+      playNailClang();
+      vibrate([50, 30, 50]);
+      spawnSawdust(cx, cy, "nail");
+      spawnRipple(cx, cy, "danger");
+      spawnText(cx, cy - 10, "¡Clavo! Racha rota", "danger");
+      updateHUD();
+      if (planks.length === 0) spawnPlank();
+      return;
+    }
+
+    // Si requiere más de 1 golpe (Caoba)
+    if (plank.hp > 1) {
+      plank.hp -= 1;
+      plank.el.classList.add("cracked");
+      shake = 4;
+      playWoodHit(combo, true);
+      vibrate(20);
+      spawnSawdust(cx, cy, "mahogany");
+      spawnRipple(cx, cy, "");
+      spawnText(cx, cy - 10, "¡Crac!", "");
+      return;
+    }
+
+    // Corte final
     const idx = planks.indexOf(plank);
     if (idx === -1) return;
     planks.splice(idx, 1);
     plank.el.remove();
 
-    const pts = plank.isGold ? 3 : 1;
+    const pts = plank.type === "gold" ? 4 : (plank.type === "mahogany" ? 2 : 1);
     score += pts;
     progress += 1;
     combo += 1;
     bestCombo = Math.max(bestCombo, combo);
-    shake = plank.isGold ? 9 : 5;
+    shake = plank.type === "gold" ? 9 : 5;
     saveRecord();
 
-    if (plank.isGold) {
+    if (plank.type === "gold") {
       playChord([587.33, 880, 1174.66], 0.26, 0.16);
       vibrate(60);
     } else {
-      playWoodHit(combo - 1);
+      playWoodHit(combo - 1, plank.type === "mahogany");
       vibrate(24);
     }
 
     const hw = plank.width / 2;
     [-1, 1].forEach((dir) => {
       const h = document.createElement("div");
-      h.className = plank.isGold ? "plank-half gold" : "plank-half";
+      h.className = `plank-half ${plank.type}`;
       h.style.width = `${hw}px`;
       playfield.appendChild(h);
       halves.push({
@@ -920,9 +1136,10 @@
       });
     });
 
-    spawnSawdust(cx, cy, plank.isGold);
-    spawnRipple(cx, cy, plank.isGold ? "gold" : "");
-    spawnText(cx, cy - 10, plank.isGold ? `+${pts} ¡Dorada!` : `+${pts}`, plank.isGold ? "gold" : "");
+    spawnSawdust(cx, cy, plank.type);
+    spawnRipple(cx, cy, plank.type === "gold" ? "gold" : "");
+    const label = plank.type === "gold" ? `+${pts} ¡Dorada!` : (plank.type === "mahogany" ? `+${pts} Caoba` : `+${pts}`);
+    spawnText(cx, cy - 10, label, plank.type === "gold" ? "gold" : "");
 
     if (progress >= goal) {
       level += 1;
@@ -932,12 +1149,48 @@
       setTimeout(() => levelFlash.classList.remove("active"), 340);
       playChord([440, 554.37, 659.25, 880], 0.35, 0.15);
       vibrate([40, 30, 60]);
-      spawnText(window.innerWidth / 2, window.innerHeight * 0.45, `¡Nivel ${level}! Más rápido`, "zen");
+      spawnText(window.innerWidth / 2, window.innerHeight * 0.45, `¡Nivel ${level}!`, "zen");
     }
 
-    spawnPlank();
+    if (planks.length === 0) spawnPlank();
     updateHUD();
   }
+
+  function checkSliceAt(x, y) {
+    if (!playing) return;
+    const pad = 16;
+    for (let i = planks.length - 1; i >= 0; i--) {
+      const p = planks[i];
+      if (x >= p.x - pad && x <= p.x + p.width + pad &&
+          y >= p.y - pad && y <= p.y + p.height + pad) {
+        slicePlank(p, x, y);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Soporte táctil para toque y deslizamiento (Swipe)
+  playfield.addEventListener("pointerdown", (e) => {
+    if (!playing) return;
+    isPointerDown = true;
+    slashTrail.push({ x: e.clientX, y: e.clientY, life: 1.0 });
+    const hit = checkSliceAt(e.clientX, e.clientY);
+    if (!hit && e.clientY > 150) {
+      spawnRipple(e.clientX, e.clientY, "miss");
+    }
+  });
+
+  playfield.addEventListener("pointermove", (e) => {
+    if (!playing || !isPointerDown) return;
+    slashTrail.push({ x: e.clientX, y: e.clientY, life: 1.0 });
+    playSliceWhoosh();
+    checkSliceAt(e.clientX, e.clientY);
+  });
+
+  window.addEventListener("pointerup", () => {
+    isPointerDown = false;
+  });
 
   function triggerGameOver() {
     playing = false;
@@ -952,6 +1205,7 @@
     planks.forEach((p) => p.el.remove());
     planks = [];
 
+    goReason.textContent = "Se pasó una tabla";
     goScore.textContent = score;
     goLevel.textContent = level;
     goBestCombo.textContent = `x${bestCombo}`;
@@ -967,6 +1221,7 @@
     planks = [];
     halves = [];
     particles = [];
+    slashTrail = [];
     score = 0;
     combo = 0;
     bestCombo = 0;
@@ -983,31 +1238,31 @@
     playWoodHit(0);
   }
 
-  playfield.addEventListener("pointerdown", (e) => {
-    if (!playing) return;
-    if (e.clientY > 150) {
-      combo = 0;
-      playMiss();
-      spawnRipple(e.clientX, e.clientY, "miss");
-      updateHUD();
-    }
+  optChallenge.addEventListener("click", () => { setModeUI(false); vibrate(15); });
+  optZen.addEventListener("click", () => { setModeUI(true); vibrate(15); });
+
+  btnModeToggle.addEventListener("click", () => {
+    setModeUI(!zenMode);
+    vibrate(15);
   });
 
   btnSound.addEventListener("click", () => {
     soundOn = !soundOn;
     btnSound.classList.toggle("on", soundOn);
     soundWaves.style.opacity = soundOn ? "1" : "0.18";
-    if (soundOn && playing) {
-      startMusic();
-    } else {
-      stopMusic();
-    }
+    if (soundOn && playing) startMusic();
+    else stopMusic();
     vibrate(15);
   });
 
   btnReset.addEventListener("click", () => {
-    getAudio();
-    resetGame();
+    playing = false;
+    stopMusic();
+    planks.forEach((p) => p.el.remove());
+    planks = [];
+    updateHUD();
+    menuOverlay.classList.remove("hidden");
+    vibrate(15);
   });
 
   btnPlay.addEventListener("click", () => {
@@ -1021,6 +1276,27 @@
     resetGame();
   });
 
+  function drawSlashTrail() {
+    sCtx.clearRect(0, 0, slashCanvas.width, slashCanvas.height);
+    if (slashTrail.length > 1) {
+      for (let i = 1; i < slashTrail.length; i++) {
+        const p0 = slashTrail[i - 1];
+        const p1 = slashTrail[i];
+        sCtx.beginPath();
+        sCtx.moveTo(p0.x, p0.y);
+        sCtx.lineTo(p1.x, p1.y);
+        sCtx.strokeStyle = `rgba(255, 227, 148, ${p1.life * 0.85})`;
+        sCtx.lineWidth = p1.life * 7;
+        sCtx.lineCap = "round";
+        sCtx.stroke();
+      }
+    }
+    for (let i = slashTrail.length - 1; i >= 0; i--) {
+      slashTrail[i].life -= 0.08;
+      if (slashTrail[i].life <= 0) slashTrail.splice(i, 1);
+    }
+  }
+
   function loop() {
     const H = window.innerHeight;
 
@@ -1033,8 +1309,10 @@
       shakeLayer.style.transform = "";
     }
 
+    drawSlashTrail();
+
     if (playing) {
-      if (level >= 2 && planks.length < 2 && planks.every((p) => p.y > H * 0.42)) {
+      if (level >= 2 && planks.length < 2 && planks.every((p) => p.y > H * 0.40)) {
         spawnPlank();
       }
 
@@ -1043,8 +1321,14 @@
         p.y += p.speed;
         p.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
         if (p.y > H) {
-          triggerGameOver();
-          break;
+          if (!zenMode && p.type !== "nail") {
+            triggerGameOver();
+            break;
+          } else {
+            p.el.remove();
+            planks.splice(i, 1);
+            if (planks.length === 0) spawnPlank();
+          }
         }
       }
     }
@@ -1082,6 +1366,7 @@
     requestAnimationFrame(loop);
   }
 
+  setModeUI(false);
   updateHUD();
   requestAnimationFrame(loop);
 })();
