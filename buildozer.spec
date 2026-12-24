@@ -3,7 +3,7 @@ title = Estres
 package.name = estres
 package.domain = org.hmn
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas
+source.include_exts = py,png,jpg,kv,atlas,html
 version = 0.1
 requirements = python3==3.10.12,hostpython3==3.10.12,pygame,pyjnius
 orientation = portrait
